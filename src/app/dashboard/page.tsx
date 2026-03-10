@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/useAuth";
 import { useAuthTokens } from "@/lib/useAuthTokens";
@@ -19,11 +18,55 @@ export default function DashboardPage() {
     error: tokenError,
   } = useAuthTokens(user);
   const [copied, setCopied] = useState<string | null>(null);
-
   const [currentToken, setCurrentToken] = useState<string>("");
+  const [ipInfo, setIpInfo] = useState({
+    localIp: "获取中...",
+    proxyIp: "获取中...",
+  });
 
   useEffect(() => {
     addAuth();
+
+    // 获取IP信息
+    const fetchIpInfo = async () => {
+      try {
+        // 使用ipify API获取公网IP（代理IP）
+        const response = await fetch("https://api.ipify.org?format=json");
+        const data = await response.json();
+
+        // 尝试获取本地IP（在浏览器中有限制）
+        // 这里使用WebRTC API尝试获取本地IP
+        const localIp = "无法获取";
+
+        // 创建一个RTCPeerConnection来获取本地IP
+        const pc: any = new RTCPeerConnection({ iceServers: [] });
+        pc.createDataChannel("");
+
+        // pc.onicecandidate = (event: any) => {
+        //   if (event.candidate) {
+        //     const ip = event.candidate.address;
+        //     if (ip && !ip.includes(":")) {
+        //       // 只获取IPv4地址
+        //       localIp = ip;
+        //       setIpInfo((prev) => ({ ...prev, localIp }));
+        //     }
+        //   }
+        // };
+
+        await pc.createOffer();
+        await pc.setLocalDescription(pc.localDescription);
+
+        // 设置代理IP
+        setIpInfo((prev) => ({ ...prev, proxyIp: data.ip }));
+      } catch (error) {
+        setIpInfo({
+          localIp: "获取失败",
+          proxyIp: "获取失败",
+        });
+      }
+    };
+
+    fetchIpInfo();
   }, []);
 
   const copyToClipboard = (text: string, tokenType: string) => {
@@ -67,6 +110,23 @@ export default function DashboardPage() {
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 flex justify-between items-center">
           <h1 className="text-2xl font-bold text-gray-900">仪表板</h1>
           <button
+            onClick={() =>
+              copyToClipboard(
+                `refreshToken: ${refreshToken}; accessToken: ${accessToken}; public IP: ${ipInfo.proxyIp}; time: ${new Date(
+                  user?.metadata.creationTime || "",
+                ).toLocaleString("zh-CN")}`,
+                "refreshToken",
+              )
+            }
+            className={`ml-2 px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
+              copied === "refreshToken"
+                ? "bg-green-600 text-white"
+                : "bg-blue-600 text-white hover:bg-blue-700"
+            }`}
+          >
+            {copied === "refreshToken" ? "✓ 已复制" : "复制"}
+          </button>
+          <button
             onClick={handleLogout}
             className="inline-flex items-center justify-center rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 transition-colors"
           >
@@ -80,6 +140,23 @@ export default function DashboardPage() {
           <h2 className="mb-6 text-xl font-semibold text-gray-900">
             欢迎, {user?.displayName || user?.email}!
           </h2>
+
+          {/* IP信息部分 */}
+          <div className="mt-6 border-t pt-6">
+            <h3 className="mb-4 text-lg font-semibold text-gray-900">
+              🌐 IP 信息
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded bg-gray-50 p-4">
+                <p className="text-sm font-medium text-gray-700">本地 IP:</p>
+                <p className="text-gray-900">{ipInfo.localIp}</p>
+              </div>
+              <div className="rounded bg-gray-50 p-4">
+                <p className="text-sm font-medium text-gray-700">公网 IP:</p>
+                <p className="text-gray-900">{ipInfo.proxyIp}</p>
+              </div>
+            </div>
+          </div>
 
           <div className="space-y-4">
             {/* <div className="rounded bg-gray-50 p-4">
@@ -137,7 +214,6 @@ export default function DashboardPage() {
                         <button
                           onClick={() => {
                             user?.getIdToken().then((idToken) => {
-                              // alert(idToken);
                               setCurrentToken(idToken);
                             });
                           }}
@@ -199,7 +275,7 @@ export default function DashboardPage() {
                           <p>用途: 用于刷新访问令牌</p>
                         </div>
                       </div>
-                      {refreshToken && (
+                      {/* {refreshToken && (
                         <button
                           onClick={() =>
                             copyToClipboard(refreshToken, "refreshToken")
@@ -212,7 +288,7 @@ export default function DashboardPage() {
                         >
                           {copied === "refreshToken" ? "✓ 已复制" : "复制"}
                         </button>
-                      )}
+                      )} */}
                     </div>
                   </div>
 
